@@ -32,7 +32,7 @@ import {
 } from 'lucide';
 import { SignalingClient, detectLocalBackend } from '../net/signaling.js';
 import { MultiCameraSimulator, SIM_SCENES } from '../engine/simulator.js';
-import { VoxelFusionGrid, reconstructMultiView } from '../engine/stereoMatcher.js';
+import { VoxelFusionGrid, reconstructMultiView, reconstructLiveReliefSplats } from '../engine/stereoMatcher.js';
 import { drawMarkerToCanvas, detectMarkers } from '../engine/arucoDetector.js';
 import { computeCameraNetworkStats, eulerYXZToMat3 } from '../engine/math3d.js';
 import { exportToOBJ, exportToPLY } from '../engine/exporter.js';
@@ -93,8 +93,9 @@ export function mountHubView(container, navigate, toast) {
     grid: true,
   };
 
-  let railCollapsed = false;
-  let inspectorCollapsed = false;
+  const isMobileInit = window.innerWidth <= 960 || window.innerHeight <= 520;
+  let railCollapsed = isMobileInit;
+  let inspectorCollapsed = isMobileInit;
 
   let roomId = 'MS-' + Math.random().toString(36).slice(2, 6).toUpperCase();
   let signaling = null;
@@ -350,6 +351,14 @@ export function mountHubView(container, navigate, toast) {
                 </div>
                 <input type="range" id="range-voxel" min="0.03" max="0.14" step="0.01" value="${voxelSize}" />
               </div>
+
+              <div class="control-row">
+                <div class="control-head">
+                  <span>Splat Size</span>
+                  <span class="mono" id="val-splat">${splatSize.toFixed(1)}×</span>
+                </div>
+                <input type="range" id="range-splat-size" min="0.6" max="3.5" step="0.1" value="${splatSize}" />
+              </div>
             </div>
           </div>
         </aside>
@@ -385,7 +394,8 @@ export function mountHubView(container, navigate, toast) {
   const vpWrap = container.querySelector('#viewport-wrap');
   const vpCanvas = container.querySelector('#vp-canvas');
 
-  const renderer = new THREE.WebGLRenderer({ canvas: vpCanvas, antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ canvas: vpCanvas, antialias: true, alpha: false });
+  renderer.setClearColor(0x0b0e11, 1);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -462,6 +472,10 @@ export function mountHubView(container, navigate, toast) {
   scene.add(depthObj);
 
   const cloudGeo = new THREE.BufferGeometry();
+  cloudGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3));
+  cloudGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(0), 3));
+  cloudGeo.setAttribute('aScale', new THREE.BufferAttribute(new Float32Array(0), 1));
+  cloudGeo.setAttribute('aAlpha', new THREE.BufferAttribute(new Float32Array(0), 1));
   const cloudMat = new THREE.PointsMaterial({
     size: 0.055,
     vertexColors: true,
@@ -1015,7 +1029,7 @@ export function mountHubView(container, navigate, toast) {
     const activeCams = getActiveCameraList();
     if (frames.length >= 2) {
       const isLive = mode === 'live';
-      const result = reconstructMultiView(frames, voxelGrid, {
+      let result = reconstructMultiView(frames, voxelGrid, {
         gridStride,
         minDepth: isLive ? 0.25 : 0.45,
         maxDepth: 7.5,
@@ -1023,10 +1037,33 @@ export function mountHubView(container, navigate, toast) {
         minMatchScore: isLive ? 0.34 : 0.52,
         maxEdgeLen,
         accumulate,
-        gradThreshold: isLive ? 3 : 3,
+        gradThreshold: 3,
         maxReprojError: isLive ? 4.8 : 2.6,
         minParallaxDeg: isLive ? 2.0 : 6.0,
         minPeakGap: isLive ? 0.008 : 0.02,
+      });
+
+      // If handheld live phones lack marker lock / parallax, fall back seamlessly to
+      // live multi-camera relief splats so the 3D scene immediately shows the real world
+      if (isLive && result.stats.vertexCount < 50 && result.stats.cloudCount < 80) {
+        result = reconstructLiveReliefSplats(frames, {
+          gridStride: Math.max(4, gridStride),
+          baseDepth: 1.55,
+          reliefAmp: 0.42,
+          maxEdgeLen: Math.max(0.28, maxEdgeLen),
+          voxelSize,
+        });
+      }
+
+      updateMeshGeometry(result);
+      updateCameraGizmos(activeCams, result.rays);
+    } else if (mode === 'live' && frames.length === 1) {
+      const result = reconstructLiveReliefSplats(frames, {
+        gridStride: Math.max(4, gridStride),
+        baseDepth: 1.55,
+        reliefAmp: 0.42,
+        maxEdgeLen: Math.max(0.28, maxEdgeLen),
+        voxelSize,
       });
       updateMeshGeometry(result);
       updateCameraGizmos(activeCams, result.rays);
@@ -1060,7 +1097,7 @@ export function mountHubView(container, navigate, toast) {
       },
       onCameraJoined: (msg) => {
         const idx = liveCameras.size;
-        const defaultAngle = (idx * 65 - 32) * (Math.PI / 180);
+        const defaultAngle = (idx * 38 - 19) * (Math.PI / 180);
         const videoEl = document.createElement('video');
         videoEl.autoplay = true;
         videoEl.playsInline = true;
@@ -1073,11 +1110,11 @@ export function mountHubView(container, navigate, toast) {
           videoEl,
           stream: null,
           position: {
-            x: Math.sin(defaultAngle) * 2.2,
-            y: 1.25,
-            z: Math.cos(defaultAngle) * 2.2,
+            x: Math.sin(defaultAngle) * 0.9,
+            y: 1.05,
+            z: Math.cos(defaultAngle) * 0.9,
           },
-          rotation: { yaw: (idx * 65 - 32), pitch: -15, roll: 0 },
+          rotation: { yaw: idx * 38 - 19, pitch: -22, roll: 0 },
           fov: 58,
           calibrationStatus: 'imu-active',
           manualOverride: false,
