@@ -1,0 +1,18 @@
+{
+  "name": "MeshSync 3D — Multi-Camera Spatial Hub",
+  "short_name": "MeshSync 3D",
+  "description": "Real-time multi-camera 3D mesh reconstruction using WebRTC phone streams, ArUco marker calibration, and IMU orientation telemetry.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0e11",
+  "theme_color": "#0b0e11",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
