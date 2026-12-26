@@ -128,8 +128,8 @@ export function mountCameraView(container, navigate, toast) {
           <button class="btn" id="btn-torch" title="Toggle flash torch">
             <i data-lucide="zap" style="width:14px;height:14px;"></i> Torch
           </button>
-          <button class="btn btn-cyan" id="btn-pulse">
-            <i data-lucide="compass" style="width:14px;height:14px;"></i> Sync Pose
+          <button class="btn btn-cyan" id="btn-pulse" title="Send immediate pose sync">
+            <i data-lucide="compass" style="width:14px;height:14px;"></i> Sync
           </button>
           <button class="btn btn-danger" id="btn-leave-cam">
             <i data-lucide="log-out" style="width:14px;height:14px;"></i> Leave

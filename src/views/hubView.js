@@ -127,12 +127,12 @@ export function mountHubView(container, navigate, toast) {
               <circle cx="24" cy="30" r="7" fill="#38bdf8"/>
               <circle cx="104" cy="30" r="7" fill="#38bdf8"/>
             </svg>
-            <span>MeshSync 3D</span>
+            <span class="brand-text">MeshSync 3D</span>
           </div>
 
           <div class="segmented" id="mode-switcher">
-            <button data-mode="simulator" class="active">Simulator</button>
-            <button data-mode="live">Live Hub</button>
+            <button data-mode="simulator" class="active"><span class="hide-mobile">Simulator</span><span class="show-mobile">Sim</span></button>
+            <button data-mode="live"><span class="hide-mobile">Live Hub</span><span class="show-mobile">Live</span></button>
           </div>
 
           <div class="room-chip hide-mobile" id="room-chip" title="Share this room code with phones joining the Hub">
@@ -149,7 +149,8 @@ export function mountHubView(container, navigate, toast) {
           </button>
           <button class="btn btn-cyan" id="btn-open-qr" title="Connect phone cameras via QR code">
             <i data-lucide="qr-code" style="width:14px;height:14px;"></i>
-            <span>Join Phone</span>
+            <span class="hide-mobile">Join Phone</span>
+            <span class="show-mobile">Join</span>
           </button>
           <button class="btn" id="btn-export-mesh" title="Export reconstructed 3D mesh (.OBJ / .PLY)">
             <i data-lucide="download" style="width:14px;height:14px;"></i>
@@ -161,9 +162,9 @@ export function mountHubView(container, navigate, toast) {
         </div>
       </header>
 
-      <div class="hub-body" id="hub-body">
+      <div class="hub-body${railCollapsed ? ' rail-collapsed' : ''}${inspectorCollapsed ? ' inspector-collapsed' : ''}" id="hub-body">
         <!-- Left Camera Nodes Rail -->
-        <aside class="side-panel" id="camera-rail">
+        <aside class="side-panel${railCollapsed ? ' collapsed' : ''}" id="camera-rail">
           <div class="panel-header">
             <div class="panel-title">
               <i data-lucide="radio" style="width:13px;height:13px;"></i>
@@ -235,7 +236,7 @@ export function mountHubView(container, navigate, toast) {
         </main>
 
         <!-- Right Inspector Panel -->
-        <aside class="side-panel right" id="inspector-panel">
+        <aside class="side-panel right${inspectorCollapsed ? ' collapsed' : ''}" id="inspector-panel">
           <div class="panel-header">
             <div class="panel-title">
               <i data-lucide="cpu" style="width:13px;height:13px;"></i>
@@ -1272,6 +1273,11 @@ export function mountHubView(container, navigate, toast) {
 
   container.querySelector('#btn-toggle-rail').addEventListener('click', () => {
     railCollapsed = !railCollapsed;
+    if (!railCollapsed && window.innerWidth <= 760 && !inspectorCollapsed) {
+      inspectorCollapsed = true;
+      container.querySelector('#hub-body').classList.add('inspector-collapsed');
+      container.querySelector('#inspector-panel').classList.add('collapsed');
+    }
     container.querySelector('#hub-body').classList.toggle('rail-collapsed', railCollapsed);
     container.querySelector('#camera-rail').classList.toggle('collapsed', railCollapsed);
     setTimeout(resizeViewport, 40);
@@ -1279,6 +1285,11 @@ export function mountHubView(container, navigate, toast) {
 
   container.querySelector('#btn-toggle-inspector').addEventListener('click', () => {
     inspectorCollapsed = !inspectorCollapsed;
+    if (!inspectorCollapsed && window.innerWidth <= 760 && !railCollapsed) {
+      railCollapsed = true;
+      container.querySelector('#hub-body').classList.add('rail-collapsed');
+      container.querySelector('#camera-rail').classList.add('collapsed');
+    }
     container.querySelector('#hub-body').classList.toggle('inspector-collapsed', inspectorCollapsed);
     container.querySelector('#inspector-panel').classList.toggle('collapsed', inspectorCollapsed);
     setTimeout(resizeViewport, 40);

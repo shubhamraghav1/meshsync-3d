@@ -892,11 +892,11 @@ input[type='range']::-webkit-slider-thumb {
   position: relative;
   z-index: 10;
   margin-top: auto;
-  padding: 16px 14px max(16px, env(safe-area-inset-bottom));
-  background: linear-gradient(0deg, rgba(11, 14, 17, 0.92) 0%, rgba(11, 14, 17, 0.65) 65%, transparent 100%);
+  padding: 16px 12px max(62px, calc(env(safe-area-inset-bottom) + 56px));
+  background: linear-gradient(0deg, rgba(11, 14, 17, 0.94) 0%, rgba(11, 14, 17, 0.72) 68%, transparent 100%);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .cam-telemetry-bar {
@@ -906,10 +906,10 @@ input[type='range']::-webkit-slider-thumb {
 }
 
 .cam-tel-item {
-  background: rgba(17, 22, 28, 0.82);
+  background: rgba(17, 22, 28, 0.84);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: var(--radius-sm);
-  padding: 6px 8px;
+  padding: 5px 6px;
   text-align: center;
 }
 
@@ -930,7 +930,15 @@ input[type='range']::-webkit-slider-thumb {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+}
+
+.cam-actions-row .btn {
+  flex: 1;
+  height: 36px;
+  padding: 0 6px;
+  font-size: 11.5px;
+  gap: 4px;
 }
 
 .cam-join-screen {
@@ -1072,6 +1080,10 @@ input[type='range']::-webkit-slider-thumb {
 }
 
 /* ==================== Responsive Breakpoints ==================== */
+.show-mobile {
+  display: none;
+}
+
 @media (max-width: 1024px) {
   .hub-body {
     grid-template-columns: 200px 1fr 240px;
@@ -1079,16 +1091,19 @@ input[type='range']::-webkit-slider-thumb {
 }
 
 @media (max-width: 760px) {
-  .hub-body {
+  .hub-body,
+  .hub-body.rail-collapsed,
+  .hub-body.inspector-collapsed,
+  .hub-body.rail-collapsed.inspector-collapsed {
     grid-template-columns: 1fr;
-    grid-template-rows: 1fr auto;
+    grid-template-rows: 1fr;
   }
   .side-panel,
   .side-panel.right {
     position: absolute;
     top: 0;
     bottom: 0;
-    width: min(290px, 85vw);
+    width: min(290px, 84vw);
     z-index: 30;
     box-shadow: var(--shadow-lg);
   }
@@ -1099,16 +1114,45 @@ input[type='range']::-webkit-slider-thumb {
   .side-panel.right {
     right: 0;
   }
+  .panel-scroll {
+    padding-bottom: 64px;
+  }
+  .rail-footer {
+    padding-bottom: 60px;
+  }
   .topbar {
     padding: 0 8px;
     gap: 6px;
   }
+  .topbar-group {
+    gap: 6px;
+  }
+  .brand-text {
+    display: none;
+  }
+  .segmented button {
+    padding: 0 8px;
+    white-space: nowrap;
+  }
   .hide-mobile {
     display: none !important;
+  }
+  .show-mobile {
+    display: inline;
+  }
+  .vp-hud-bottom {
+    bottom: 58px;
+    left: 8px;
+    right: 8px;
+    flex-wrap: wrap;
+    gap: 6px;
   }
   .vp-stats-pill {
     font-size: 10px;
     gap: 8px;
     padding: 5px 8px;
+  }
+  .toast-container {
+    bottom: 108px;
   }
 }
