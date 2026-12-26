@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meshsync-3d-v1';
+const CACHE_NAME = 'meshsync-3d-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

@@ -80,9 +80,10 @@ export function mountHubView(container, navigate, toast) {
   let autoMarkerCalib = true;
   let useHybridDepth = true; // In simulator mode: fast geometric depth assist vs pure pixel NCC
   let markerSizeCm = 22;
-  let gridStride = 5;
+  let gridStride = 4;
   let maxEdgeLen = 0.42;
   let voxelSize = 0.06;
+  let splatSize = 1.6;
   let selectedCamId = null;
 
   let overlays = {
@@ -184,6 +185,7 @@ export function mountHubView(container, navigate, toast) {
 
           <div class="vp-hud-top">
             <div class="segmented" id="render-mode-tabs">
+              <button data-render="splats">Splats</button>
               <button data-render="mesh" class="active">Mesh</button>
               <button data-render="wireframe">Wire</button>
               <button data-render="points">Points</button>
@@ -469,6 +471,56 @@ export function mountHubView(container, navigate, toast) {
   cloudObj.visible = false;
   scene.add(cloudObj);
 
+  // Real-time GLSL Gaussian Splatting renderer (soft radial Gaussian kernels with perspective scaling)
+  const splatMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uScale: { value: splatSize },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+      uViewportHeight: { value: vpWrap.clientHeight || 480 },
+    },
+    vertexShader: `
+      attribute float aScale;
+      attribute float aAlpha;
+      varying vec3 vColor;
+      varying float vAlpha;
+      uniform float uScale;
+      uniform float uPixelRatio;
+      uniform float uViewportHeight;
+      void main() {
+        vColor = color;
+        vAlpha = aAlpha;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        float dist = max(0.35, -mvPosition.z);
+        float pointSize = (aScale * uScale * uViewportHeight * 0.62 * uPixelRatio) / dist;
+        gl_PointSize = clamp(pointSize, 3.0, 96.0);
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vColor;
+      varying float vAlpha;
+      void main() {
+        vec2 cxy = 2.0 * gl_PointCoord - 1.0;
+        float r2 = dot(cxy, cxy);
+        if (r2 > 1.0) discard;
+        // True Gaussian radial falloff with subtle crisp core
+        float gauss = exp(-r2 * 3.6);
+        float alpha = gauss * vAlpha;
+        if (alpha < 0.03) discard;
+        // Subtle core brightness boost so overlapping splats feel solid and luminous
+        vec3 col = vColor * (0.94 + 0.14 * (1.0 - r2));
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: true,
+    depthTest: true,
+    vertexColors: true,
+  });
+  const splatObj = new THREE.Points(cloudGeo, splatMat);
+  splatObj.visible = false;
+  scene.add(splatObj);
+
   // Dynamic overlay groups
   const frustumGroup = new THREE.Group();
   const baselineGroup = new THREE.Group();
@@ -481,6 +533,7 @@ export function mountHubView(container, navigate, toast) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    splatMat.uniforms.uViewportHeight.value = h;
   }
   const ro = new ResizeObserver(resizeViewport);
   ro.observe(vpWrap);
@@ -615,6 +668,7 @@ export function mountHubView(container, navigate, toast) {
     wireObj.visible = renderMode === 'wireframe';
     depthObj.visible = renderMode === 'depth';
     cloudObj.visible = renderMode === 'points';
+    splatObj.visible = renderMode === 'splats';
 
     if (lastMeshResult) {
       if (renderMode === 'depth') {
@@ -638,6 +692,10 @@ export function mountHubView(container, navigate, toast) {
 
     cloudGeo.setAttribute('position', new THREE.BufferAttribute(result.cloudPositions, 3));
     cloudGeo.setAttribute('color', new THREE.BufferAttribute(result.cloudColors, 3));
+    if (result.cloudScales && result.cloudAlphas) {
+      cloudGeo.setAttribute('aScale', new THREE.BufferAttribute(result.cloudScales, 1));
+      cloudGeo.setAttribute('aAlpha', new THREE.BufferAttribute(result.cloudAlphas, 1));
+    }
     cloudGeo.computeBoundingSphere();
 
     applyRenderModeVisibility();
@@ -956,15 +1014,19 @@ export function mountHubView(container, navigate, toast) {
 
     const activeCams = getActiveCameraList();
     if (frames.length >= 2) {
+      const isLive = mode === 'live';
       const result = reconstructMultiView(frames, voxelGrid, {
         gridStride,
-        minDepth: 0.45,
+        minDepth: isLive ? 0.25 : 0.45,
         maxDepth: 7.5,
-        depthSteps: 38,
-        minMatchScore: mode === 'simulator' ? 0.52 : 0.48,
+        depthSteps: isLive ? 42 : 38,
+        minMatchScore: isLive ? 0.34 : 0.52,
         maxEdgeLen,
         accumulate,
-        gradThreshold: mode === 'simulator' ? 3 : 7,
+        gradThreshold: isLive ? 3 : 3,
+        maxReprojError: isLive ? 4.8 : 2.6,
+        minParallaxDeg: isLive ? 2.0 : 6.0,
+        minPeakGap: isLive ? 0.008 : 0.02,
       });
       updateMeshGeometry(result);
       updateCameraGizmos(activeCams, result.rays);
@@ -1395,6 +1457,12 @@ export function mountHubView(container, navigate, toast) {
     voxelGrid.setVoxelSize(voxelSize);
   });
 
+  container.querySelector('#range-splat-size').addEventListener('input', (e) => {
+    splatSize = Number(e.target.value);
+    container.querySelector('#val-splat').textContent = `${splatSize.toFixed(1)}×`;
+    splatMat.uniforms.uScale.value = splatSize;
+  });
+
   // Initial load
   selectedCamId = sim.cameras[0]?.id || null;
   renderCameraRail();
@@ -1439,6 +1507,7 @@ export function mountHubView(container, navigate, toast) {
     depthMat.dispose();
     cloudGeo.dispose();
     cloudMat.dispose();
+    splatMat.dispose();
     renderer.dispose();
     sim.dispose();
     if (signaling) {

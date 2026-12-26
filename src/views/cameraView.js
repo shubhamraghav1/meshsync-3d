@@ -103,6 +103,20 @@ export function mountCameraView(container, navigate, toast) {
       </div>
 
       <div class="cam-hud-bottom" id="cam-hud-bottom" style="display:none;">
+        <div class="cam-actions-row">
+          <button class="btn" id="btn-switch-cam" title="Switch front/rear camera">
+            <i data-lucide="refresh-cw" style="width:14px;height:14px;"></i> Flip
+          </button>
+          <button class="btn" id="btn-torch" title="Toggle flash torch">
+            <i data-lucide="zap" style="width:14px;height:14px;"></i> Torch
+          </button>
+          <button class="btn btn-cyan" id="btn-pulse" title="Send immediate pose sync">
+            <i data-lucide="compass" style="width:14px;height:14px;"></i> Sync
+          </button>
+          <button class="btn btn-danger" id="btn-leave-cam">
+            <i data-lucide="log-out" style="width:14px;height:14px;"></i> Leave
+          </button>
+        </div>
         <div class="cam-telemetry-bar">
           <div class="cam-tel-item">
             <span>Yaw</span>
@@ -120,20 +134,6 @@ export function mountCameraView(container, navigate, toast) {
             <span>Dist</span>
             <strong id="tel-dist">—</strong>
           </div>
-        </div>
-        <div class="cam-actions-row">
-          <button class="btn" id="btn-switch-cam" title="Switch front/rear camera">
-            <i data-lucide="refresh-cw" style="width:14px;height:14px;"></i> Flip
-          </button>
-          <button class="btn" id="btn-torch" title="Toggle flash torch">
-            <i data-lucide="zap" style="width:14px;height:14px;"></i> Torch
-          </button>
-          <button class="btn btn-cyan" id="btn-pulse" title="Send immediate pose sync">
-            <i data-lucide="compass" style="width:14px;height:14px;"></i> Sync
-          </button>
-          <button class="btn btn-danger" id="btn-leave-cam">
-            <i data-lucide="log-out" style="width:14px;height:14px;"></i> Leave
-          </button>
         </div>
       </div>
     </div>

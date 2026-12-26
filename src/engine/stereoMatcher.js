@@ -285,6 +285,9 @@ export function reconstructMultiView(cameras, voxelGrid, options = {}) {
     maxEdgeLen = 0.42,
     accumulate = true,
     gradThreshold = 6,
+    maxReprojError = 2.6,
+    minParallaxDeg = 6,
+    minPeakGap = 0.02,
   } = options;
 
   const t0 = performance.now();
@@ -296,6 +299,11 @@ export function reconstructMultiView(cameras, voxelGrid, options = {}) {
       normals: new Float32Array(0),
       depthColors: new Float32Array(0),
       indices: new Uint32Array(0),
+      cloudPositions: new Float32Array(0),
+      cloudColors: new Float32Array(0),
+      cloudDepthColors: new Float32Array(0),
+      cloudScales: new Float32Array(0),
+      cloudAlphas: new Float32Array(0),
       rays: [],
       stats: {
         cameraCount: cameras?.length || 0,
@@ -444,7 +452,7 @@ export function reconstructMultiView(cameras, voxelGrid, options = {}) {
           }
 
           // Refine winning point with exact multi-view triangulation
-          if (bestPoint && bestScore >= minMatchScore && bestScore - secondScore > 0.02) {
+          if (bestPoint && bestScore >= minMatchScore && bestScore - secondScore > minPeakGap) {
             const observations = [
               { origin: fA.camModel.pos, dir: rayDir, camModel: fA.camModel, u, v },
             ];
@@ -452,7 +460,7 @@ export function reconstructMultiView(cameras, voxelGrid, options = {}) {
               const q = projectWorldPoint(fB.camModel, bestPoint);
               if (q && q.u >= 3 && q.v >= 3 && q.u < width - 3 && q.v < height - 3) {
                 const sc = patchScoreRGB(fA, u, v, fB, q.u, q.v, 2);
-                if (sc >= minMatchScore * 0.85) {
+                if (sc >= minMatchScore * 0.8) {
                   observations.push({
                     origin: fB.camModel.pos,
                     dir: pixelToWorldRay(fB.camModel, q.u, q.v),
@@ -465,7 +473,7 @@ export function reconstructMultiView(cameras, voxelGrid, options = {}) {
             }
             if (observations.length >= 2) {
               const tri = triangulateMultiView(observations);
-              if (tri && tri.reprojErrorPx < 2.6 && tri.maxAngleDeg > 6) {
+              if (tri && tri.reprojErrorPx < maxReprojError && tri.maxAngleDeg > minParallaxDeg) {
                 bestPoint = tri.point;
                 bestViews = observations.length;
                 bestObs = observations;
@@ -586,11 +594,14 @@ export function reconstructMultiView(cameras, voxelGrid, options = {}) {
   const idxArr = new Uint32Array(meshIndices);
   const normalsArr = computeVertexNormals(posArr, idxArr);
 
-  // Also expose fused voxel cloud for ultra-clean accumulated Point Cloud mode
+  // Also expose fused voxel cloud + per-splat scale/alpha for Gaussian Splats & Point Cloud modes
   const fused = voxelGrid ? voxelGrid.getPoints() : triangulatedPoints;
+  const baseVoxel = voxelGrid ? voxelGrid.voxelSize : 0.06;
   const cloudPos = new Float32Array(fused.length * 3);
   const cloudCol = new Float32Array(fused.length * 3);
   const cloudDepthCol = new Float32Array(fused.length * 3);
+  const cloudScales = new Float32Array(fused.length);
+  const cloudAlphas = new Float32Array(fused.length);
   for (let i = 0; i < fused.length; i++) {
     const pt = fused[i];
     cloudPos[i * 3] = pt.x;
@@ -604,6 +615,12 @@ export function reconstructMultiView(cameras, voxelGrid, options = {}) {
     cloudDepthCol[i * 3] = dr;
     cloudDepthCol[i * 3 + 1] = dg;
     cloudDepthCol[i * 3 + 2] = db;
+
+    // Larger, softer splats in lower-observation or farther regions so surfaces blend smoothly
+    const obsBoost = Math.min(1.0, (pt.obsCount || 1) / 4.0);
+    const viewBoost = Math.min(1.0, ((pt.maxViews || 2) - 1) / 3.0);
+    cloudScales[i] = baseVoxel * (1.85 + Math.min(1.4, distOrigin * 0.25) - obsBoost * 0.35);
+    cloudAlphas[i] = 0.58 + 0.32 * obsBoost + 0.1 * viewBoost;
   }
 
   const computeMs = performance.now() - t0;
@@ -627,6 +644,8 @@ export function reconstructMultiView(cameras, voxelGrid, options = {}) {
     cloudPositions: cloudPos,
     cloudColors: cloudCol,
     cloudDepthColors: cloudDepthCol,
+    cloudScales,
+    cloudAlphas,
     rays,
     stats: {
       cameraCount: frames.length,
