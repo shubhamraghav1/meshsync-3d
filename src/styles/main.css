@@ -968,6 +968,181 @@ input[type='range']::-webkit-slider-thumb {
   font-size: 12.5px;
 }
 
+/* ==================== Guided Marker Calibration Overlay ==================== */
+.cam-calib-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 42%, transparent 32%, rgba(8, 10, 14, 0.62) 100%);
+}
+
+.cam-calib-top {
+  display: flex;
+  justify-content: center;
+  padding: max(14px, env(safe-area-inset-top)) 14px 8px;
+}
+
+.calib-step-badge {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--accent-amber);
+  background: rgba(11, 14, 17, 0.85);
+  border: 1px solid rgba(240, 164, 59, 0.45);
+  padding: 5px 11px;
+  border-radius: 99px;
+}
+
+.cam-calib-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.calib-reticle {
+  position: relative;
+  width: min(210px, 58vw);
+  aspect-ratio: 1 / 1;
+  border: 1.5px dashed rgba(255, 255, 255, 0.45);
+  border-radius: 12px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.calib-reticle.locked {
+  border-style: solid;
+  border-color: var(--accent-emerald);
+  box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.25);
+}
+
+.ret-corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-color: var(--accent-amber);
+  border-style: solid;
+  border-width: 0;
+  transition: border-color 180ms ease;
+}
+
+.calib-reticle.locked .ret-corner {
+  border-color: var(--accent-emerald);
+}
+
+.ret-corner.tl { top: -2px; left: -2px; border-top-width: 3px; border-left-width: 3px; border-top-left-radius: 10px; }
+.ret-corner.tr { top: -2px; right: -2px; border-top-width: 3px; border-right-width: 3px; border-top-right-radius: 10px; }
+.ret-corner.bl { bottom: -2px; left: -2px; border-bottom-width: 3px; border-left-width: 3px; border-bottom-left-radius: 10px; }
+.ret-corner.br { bottom: -2px; right: -2px; border-bottom-width: 3px; border-right-width: 3px; border-bottom-right-radius: 10px; }
+
+.calib-ret-label {
+  margin-bottom: -28px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #fff;
+  background: rgba(11, 14, 17, 0.8);
+  padding: 3px 9px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+
+.calib-reticle.locked .calib-ret-label {
+  color: var(--accent-emerald);
+}
+
+.cam-calib-panel {
+  pointer-events: auto;
+  margin: 0 12px max(78px, calc(env(safe-area-inset-bottom) + 66px));
+  padding: 14px;
+  background: rgba(14, 18, 24, 0.94);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.calib-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.calib-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.calib-status {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.calib-dist-box {
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  text-align: center;
+  min-width: 72px;
+  flex-shrink: 0;
+}
+
+.calib-dist-box span {
+  display: block;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.calib-dist-box strong {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--accent-emerald);
+}
+
+.calib-progress-track {
+  width: 100%;
+  height: 5px;
+  background: var(--border);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.calib-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent-emerald);
+  border-radius: 99px;
+  transition: width 160ms ease;
+}
+
+.calib-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.calib-actions .btn {
+  flex: 1;
+  height: 38px;
+  font-size: 12px;
+}
+
 /* ==================== Printable Marker View ==================== */
 .marker-page {
   height: 100%;
